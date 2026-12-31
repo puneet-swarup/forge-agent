@@ -25,7 +25,7 @@ async function askOnce({ prompt, agent = null } = {}) {
   }
 
   const ForgeAgent = require('./agent');
-  const runner = agent || new ForgeAgent({});
+  const runner = agent || new ForgeAgent({ permissions: false });
 
   // Ask mode writes nothing in the working directory. The session-context file
   // the agent loop keeps there is disabled for this run (shutdown() would

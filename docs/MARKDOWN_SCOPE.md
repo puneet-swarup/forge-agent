@@ -124,7 +124,7 @@ Recorded here so they are not lost; only the first was fixed in the same PR.
   for "minimum 5". There is now one rule, stated once in `CONTRIBUTING.md`, and
   the template points at it.
 - **Open — `ROADMAP.md` still says "Current Version: 2.0.0"** while
-  `package.json` says 2.2.0. The milestone list needs a real pass, not a
+  `package.json` says 2.3.0. The milestone list needs a real pass, not a
   one-word fix, so it is left for the roadmap workstream.
 - **Open — the HTML documentation site is out of scope here.** `docs/*.html` is
   a generated-looking site with its own copy of the user guide; this inventory

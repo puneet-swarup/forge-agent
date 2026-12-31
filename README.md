@@ -103,7 +103,7 @@ The same document ends with an honest list of what is *not* closed yet.
 | Area | What you get |
 | --- | --- |
 | **Models** | `deepseek` (default), `gemini`, `qwen`, `chatgpt`, `sarvam` (Indus UI), plus `local` (an Ollama or llama.cpp endpoint on this machine) and `colab` — switch with `--model`. `google` is a **research fallback only**: it drives a search surface, not a chat UI |
-| **Tools** | 45 registered tools (the 2.0 release documented 37+): file read/write/replace/delete, directory and search, `run_command`, git (status, log, diff, blame, branches, show), tests, packages, env files, processes, child agents, clipboard, screenshots |
+| **Tools** | 47 registered tools (the 2.0 release documented 37+): file read/write/replace/delete, directory and search, `run_command`, git (status, log, diff, blame, branches, show), tests, packages, env files, processes, child agents, clipboard, screenshots |
 | **Profiles** | `default`, `backend`, `frontend`, `data-science`, `devops` — `--profile`, or `--custom-profile=<file>` for your own JSON |
 | **Sessions** | Named sessions with their own browser profile and login (`--session`, `--session auto`), instance listing (`ps` / `--ps`), resume and history (`--resume`, `--continue`, `--history`), per-run summaries (`--summary`) |
 | **Budget** | Enforced step, wall-clock and tool-call limits — `--max-iterations` (default 100), `--max-runtime` (`90`, `30s`, `90m`, `2h`), `--max-tool-calls` |
@@ -214,8 +214,8 @@ handled throughout, and `install.sh` / `install.bat` are both shipped), plus
 | [docs/](docs/index.html) | The HTML documentation site: getting started, tools, CLI reference, profiles, templates, plugins, configuration, examples |
 | [CHANGELOG.md](CHANGELOG.md) | Release history, including what each reliability pass changed |
 
-Run the suite with `npm test`. At the time of writing it is **131 suites /
-2,504 tests — 2,485 passing, 19 skipped**, all green. The 19 skips are the
+Run the suite with `npm test`. At the time of writing it is **168 suites /
+2,998 tests — 2,979 passing, 19 skipped**, all green. The 19 skips are the
 browser suites, which skip wherever Chromium cannot launch and run in CI. The
 other gates are `npm run typecheck` (clean) and `node scripts/verify-prompt.js`
 (the prompt the agent actually sends, 19 checks).

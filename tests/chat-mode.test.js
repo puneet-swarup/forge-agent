@@ -136,6 +136,32 @@ describe('chat mode — JSON lines in, JSON lines out', () => {
   });
 });
 
+describe('a line must be a JSON object with a prompt', () => {
+  test('a non-object line answers with an error, and the loop continues', async () => {
+    const agent = stubAgent('ok');
+    const { out } = await run(agent, [
+      '[1,2,3]',
+      JSON.stringify({ id: 't2', prompt: 'q' }),
+    ]);
+    const lines = out.trim().split('\n').map((l) => JSON.parse(l));
+    expect(lines[0]).toEqual({ id: null, error: 'a line must be a JSON object' });
+    expect(lines[1]).toEqual({ id: 't2', reply: 'ok' });
+  });
+
+  test('a message without a prompt is an error line, not an empty turn', async () => {
+    const agent = stubAgent('ok');
+    const { out } = await run(agent, [JSON.stringify({ id: 'np' })]);
+    expect(JSON.parse(out.trim())).toEqual({ id: 'np', error: 'missing prompt' });
+    expect(agent.calls).not.toContain('awaitReply');
+  });
+
+  test('a blank prompt is rejected the same way', async () => {
+    const agent = stubAgent('ok');
+    const { out } = await run(agent, [JSON.stringify({ id: 'b', prompt: '   ' })]);
+    expect(JSON.parse(out.trim())).toEqual({ id: 'b', error: 'missing prompt' });
+  });
+});
+
 describe('the --chat flag', () => {
   test('parses', () => {
     expect(parse('--chat').chat).toBe(true);

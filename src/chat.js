@@ -23,7 +23,7 @@ const readline = require('readline');
  */
 async function runChatCli({ args = {}, agent = null, input = null } = {}) {
   const ForgeAgent = require('./agent');
-  const runner = agent || new ForgeAgent({});
+  const runner = agent || new ForgeAgent({ permissions: false });
   // Nothing in the working directory: the agent loop's session-context file is
   // disabled for this run (shutdown() would write, then delete it).
   runner.sessionContext = null;
@@ -50,6 +50,10 @@ async function runChatCli({ args = {}, agent = null, input = null } = {}) {
   }
 
   const rl = readline.createInterface({ input: input || process.stdin, crlfDelay: Infinity });
+
+  // stdin closing after the last prompt is normal usage (printf ... | forge-agent
+  // --chat): the reply in flight is still awaited, then the loop ends. A reply
+  // that never comes is bounded by --timeout.
   try {
     for await (const line of rl) {
       const trimmed = String(line).trim();
@@ -62,11 +66,20 @@ async function runChatCli({ args = {}, agent = null, input = null } = {}) {
         writeLine({ id: null, error: 'invalid JSON line' });
         continue;
       }
-      if (msg && msg.exit) break;
+      if (!msg || typeof msg !== 'object' || Array.isArray(msg)) {
+        writeLine({ id: null, error: 'a line must be a JSON object' });
+        continue;
+      }
+      if (msg.exit) break;
 
-      const id = msg && msg.id !== undefined ? msg.id : null;
+      const id = msg.id !== undefined ? msg.id : null;
+      if (typeof msg.prompt !== 'string' || msg.prompt.trim() === '') {
+        writeLine({ id, error: 'missing prompt' });
+        continue;
+      }
+
       try {
-        await runner.transport.send(String((msg && msg.prompt) || ''));
+        await runner.transport.send(msg.prompt);
         const reply = await runner.transport.awaitReply();
         const text = String(reply || '').trim();
         if (!text) writeLine({ id, error: 'empty reply' });
@@ -78,6 +91,7 @@ async function runChatCli({ args = {}, agent = null, input = null } = {}) {
   } finally {
     try { rl.close(); } catch (_) { /* already closed */ }
     try { await runner.shutdown(); } catch (_) { /* nothing to clean up */ }
+    try { require('./session-registry').removeHeartbeat(); } catch (_) { /* best effort */ }
     restore();
   }
 
