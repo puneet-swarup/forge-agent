@@ -295,3 +295,27 @@ describe('session-registry - last summary status (ps enrichment)', () => {
     expect(table).toMatch(/completed/);
   });
 });
+
+
+describe('session name validation', () => {
+  let reg;
+  beforeEach(() => { jest.resetModules(); reg = require('../src/session-registry'); });
+
+  test('a role name is a valid session name', () => {
+    for (const name of ['ARCHITECT', 'SME-payments', 'brave-otter-9f3a', 'w', 'moderator']) {
+      expect(reg.isValidSessionName(name)).toBe(true);
+      expect(() => reg.sessionDirFor(name)).not.toThrow();
+    }
+  });
+
+  test('a path or a name with spaces is rejected', () => {
+    for (const name of ['../evil', 'a/b', 'my session', '', '.', '..', 'x'.repeat(65), 'name\u0000']) {
+      expect(reg.isValidSessionName(name)).toBe(false);
+      expect(() => reg.sessionDirFor(name)).toThrow(/Invalid session name/);
+    }
+  });
+
+  test('the session dir stays under sessionsRoot for a valid name', () => {
+    expect(reg.sessionDirFor('ARCHITECT')).toBe(path.join(reg.sessionsRoot(), 'ARCHITECT'));
+  });
+});

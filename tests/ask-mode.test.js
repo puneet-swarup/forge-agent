@@ -331,3 +331,29 @@ describe('the CLI end to end (no browser needed for the no-prompt paths)', () =>
     expect(r.stderr).toContain('--bogus');
   });
 });
+
+
+describe('--model must name a real adapter', () => {
+  const { applyFlagsToConfig } = require('../src/index');
+
+  test('an unknown model exits 1 and says so on stderr', () => {
+    const exit = jest.spyOn(process, 'exit').mockImplementation((code) => { throw new Error('EXIT:' + code); });
+    const err = jest.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      expect(() => applyFlagsToConfig({ model: 'bogus-adapter' }, { MODEL: 'deepseek' })).toThrow('EXIT:1');
+      expect(err.mock.calls.flat().join(' ')).toMatch(/Unsupported model/);
+    } finally {
+      exit.mockRestore();
+      err.mockRestore();
+    }
+  });
+
+  test('a known model or alias is applied', () => {
+    const cfg = { MODEL: 'deepseek' };
+    applyFlagsToConfig({ model: 'gemini' }, cfg);
+    expect(cfg.MODEL).toBe('gemini');
+    const cfg2 = { MODEL: 'deepseek' };
+    applyFlagsToConfig({ model: 'ollama' }, cfg2);
+    expect(cfg2.MODEL).toBe('local');
+  });
+});

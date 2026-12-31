@@ -115,6 +115,10 @@ async function runAskCli({ args = {}, ask = askOnce, stdin = readStdin } = {}) {
     restore();
     process.stderr.write(`ask failed: ${(err && err.message) || err}\n`);
     return 1;
+  } finally {
+    // The CLI writes a 'starting' heartbeat at load time; the normal shutdown
+    // path removes it, and ask mode has no shutdown path of its own.
+    try { require('./session-registry').removeHeartbeat(); } catch (_) { /* best effort */ }
   }
 }
 

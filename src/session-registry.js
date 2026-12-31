@@ -27,7 +27,23 @@ function sessionsRoot() {
   return path.join(baseDir(), 'sessions');
 }
 
+// A session name becomes a directory name under ~/.forge-agent/sessions.
+// A role name from an orchestrator ("ARCHITECT", "SME-payments") is a valid
+// session name; a path ("../x", "a/b", "my session") is not — it would escape
+// the sessions directory or nest one session inside another.
+const SESSION_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+
+function isValidSessionName(name) {
+  return typeof name === 'string' && SESSION_NAME_RE.test(name) && !name.includes('..');
+}
+
 function sessionDirFor(name) {
+  if (!isValidSessionName(name)) {
+    throw new Error(
+      `Invalid session name: ${JSON.stringify(String(name))}. ` +
+      'Use letters, digits, dot, dash or underscore (1-64 characters) — no spaces or path separators.'
+    );
+  }
   return path.join(sessionsRoot(), name);
 }
 
@@ -441,6 +457,7 @@ module.exports = {
   baseDir,
   sessionsRoot,
   sessionDirFor,
+  isValidSessionName,
   instancesRoot,
   heartbeatFileFor,
   generateSessionName,

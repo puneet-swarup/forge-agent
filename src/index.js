@@ -48,7 +48,12 @@ process.stderr.on('error', err => { if (err.code === 'EPIPE') process.exit(0); }
     process.env.FORGE_SESSION_NAME = generated;
     process.env.FORGE_SESSION_DIR  = registry.sessionDirFor(generated);
   } else if (sessionName) {
-    process.env.FORGE_SESSION_DIR  = registry.sessionDirFor(sessionName);
+    try {
+      process.env.FORGE_SESSION_DIR  = registry.sessionDirFor(sessionName);
+    } catch (err) {
+      console.error(err.message);
+      process.exit(1);
+    }
     process.env.FORGE_SESSION_NAME = sessionName;
   }
 
@@ -819,13 +824,16 @@ function applyFlagsToConfig(args, config) {
   }
 
   if (args.model) {
+    // An unknown model name must fail loudly. config.MODEL rejects a bad value
+    // by keeping the previous one, so the run continued on the configured
+    // model and answered from the wrong adapter with exit code 0.
+    const { resolveModelName } = require('./adapter-factory');
     try {
-      const { SUPPORTED_MODELS } = require('./adapter-factory');
-      const model = args.model.toLowerCase();
-      if (SUPPORTED_MODELS.includes(model)) {
-        config.MODEL = model;
-      }
-    } catch (e) {}
+      config.MODEL = resolveModelName(args.model);
+    } catch (err) {
+      console.error(err.message);
+      process.exit(1);
+    }
   }
 
   // Local / Colab (Ollama-compatible) adapter configuration
