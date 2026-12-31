@@ -187,6 +187,7 @@ function parseArgs(argv) {
     _unknown    : [],   // flags we did not recognise; reported, never silent
     task        : null,
     ask         : false,
+    askPrompt   : null,
     interactive : false,
     debug       : false,
     headless    : false,
@@ -534,6 +535,7 @@ function parseArgs(argv) {
             '--remove-template': 'removeTemplate',
             '--new-plugin': 'newPlugin',
             '--session': 'session',
+            '--ask': 'askPrompt',
             '--model-url': 'modelUrl',
             '--api-key': 'apiKey',
           };
@@ -1106,13 +1108,18 @@ async function main() {
   // of debugging a run that used the wrong model.
   if (Array.isArray(args._unknown) && args._unknown.length > 0) {
     const names = [...new Set(args._unknown)];
-    logger.warn(`Ignoring unrecognised flag${names.length === 1 ? '' : 's'}: ${names.join(', ')}`);
+    // In --ask mode stdout carries the reply and nothing else, so this report
+    // goes to stderr there (logger writes to stdout).
+    const inAsk = Boolean(args.ask || args.askPrompt);
+    const warn = inAsk ? (m) => process.stderr.write(m + '\n') : (m) => logger.warn(m);
+    const dim  = inAsk ? (m) => process.stderr.write(m + '\n') : (m) => logger.dim(m);
+    warn(`Ignoring unrecognised flag${names.length === 1 ? '' : 's'}: ${names.join(', ')}`);
 
     const suggestion = closestFlags(names);
     if (suggestion.length > 0) {
-      logger.dim(`  Did you mean: ${suggestion.join(', ')}?`);
+      dim(`  Did you mean: ${suggestion.join(', ')}?`);
     }
-    logger.dim('  Run forge-agent --help for the full list.');
+    dim('  Run forge-agent --help for the full list.');
   }
 
   // ── Instance listing (Item 6) ──────────────────────────────────────────────
@@ -1304,9 +1311,13 @@ async function main() {
   // ── Ask mode (--ask): one prompt in, one reply out ────────────────────────
   // Runs before the banner and the interactive fallback: stdout must hold the
   // reply and nothing else (docs/ASK_MODE.md).
-  if (args.ask) {
+  if (args.ask || args.askPrompt) {
     const { runAskCli } = require('./ask');
-    process.exit(await runAskCli({ args }));
+    const askArgs = { ...args, task: args.task || args.askPrompt };
+    // exitCode, not process.exit(): stdout to a pipe is asynchronous and an
+    // immediate exit truncated a large reply (a 300 KB answer arrived as 64 KB).
+    process.exitCode = await runAskCli({ args: askArgs });
+    return;
   }
 
   // ── Clear Memory ───────────────────────────────────────────────────────────

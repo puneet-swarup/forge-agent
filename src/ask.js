@@ -27,9 +27,13 @@ async function askOnce({ prompt, agent = null } = {}) {
   const ForgeAgent = require('./agent');
   const runner = agent || new ForgeAgent({});
 
-  await runner.init();
+  // Ask mode writes nothing in the working directory. The session-context file
+  // the agent loop keeps there is disabled for this run (shutdown() would
+  // write it, then delete it — destroying a file that was already there).
+  runner.sessionContext = null;
 
   try {
+    await runner.init();
     const started = Date.now();
     await runner.transport.send(prompt);
     const reply = await runner.transport.awaitReply();
@@ -41,12 +45,18 @@ async function askOnce({ prompt, agent = null } = {}) {
 
     return { reply: reply.trim(), model: config.MODEL || null, ms };
   } finally {
-    await runner.shutdown();
+    // A failed init must not hide its own error behind a shutdown failure.
+    try { await runner.shutdown(); } catch (_) { /* nothing to clean up */ }
   }
 }
 
-/** Read the whole of stdin as UTF-8. Resolves '' when nothing is piped. */
+/**
+ * Read the whole of stdin as UTF-8. Resolves '' when nothing is piped and ''
+ * when stdin is a terminal — waiting for an 'end' that a TTY never sends made
+ * `--ask` with no prompt hang forever instead of exiting 2.
+ */
 function readStdin() {
+  if (process.stdin.isTTY) return Promise.resolve('');
   return new Promise((resolve, reject) => {
     let data = '';
     process.stdin.setEncoding('utf8');
@@ -73,8 +83,9 @@ async function runAskCli({ args = {}, ask = askOnce, stdin = readStdin } = {}) {
   const originalWrite = process.stdout.write;
   const writeOut = (text) => originalWrite.call(process.stdout, text);
   const toStderr = (chunk, encoding, cb) => {
-    if (typeof encoding === 'function') return process.stderr.write(chunk, encoding);
-    return process.stderr.write(chunk, encoding, cb);
+    if (typeof encoding === 'function') process.stderr.write(chunk, encoding);
+    else process.stderr.write(chunk, encoding, cb);
+    return true;
   };
 
   // Only the reply is allowed on stdout. Logger and TUI both write to

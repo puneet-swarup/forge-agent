@@ -17,17 +17,20 @@ forge-agent --ask --json "say hi"
 
 | Aspect | Rule |
 |---|---|
-| Prompt | The words after `--ask`, or stdin when no prompt argument is given |
+| Prompt | `--ask "<prompt>"`, `--ask=<prompt>`, or stdin when no prompt argument is given. A prompt that starts with `-` is read as a flag — pipe it on stdin |
 | Reply | **stdout only**: the reply text and a trailing newline |
 | Diagnostics | **stderr only** — banner, progress, warnings, errors |
 | Exit code | `0` success · `1` failure (reason on stderr) · `2` no prompt |
 | `--json` | stdout is one line: `{"reply": "...", "model": "...", "ms": 1234}` |
 | Chat state | a fresh chat per call (`newChat()`), never the previous thread |
-| Side effects | nothing in the working directory; no history entry, no memory |
+| Side effects | nothing in the working directory; no history entry, no memory (forge-agent's own session and heartbeat files stay under `~/.forge-agent`) |
 | Timeout | `--timeout <seconds>` per reply (default `RESPONSE_TIMEOUT`) |
 | Model | `--model <adapter>` — deepseek, gemini, qwen, chatgpt, sarvam, local, … |
 | Session | `--session <name>` — the browser profile (login persists), not the chat |
 | Browser | `--headless` runs without a window |
+
+With no prompt and a terminal stdin, `--ask` exits 2 rather than waiting for a
+pipe that will never close.
 
 ## What it is not
 

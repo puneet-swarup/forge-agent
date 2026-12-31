@@ -8,7 +8,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const { askOnce, runAskCli } = require('../src/ask');
+const { askOnce, readStdin, runAskCli } = require('../src/ask');
 const { parseArgs } = require('../src/index');
 
 const parse = (...argv) => parseArgs(['node', 'forge-agent', ...argv]);
@@ -232,10 +232,61 @@ describe('the --ask flag', () => {
   test('--ask is wired into the CLI before the interactive fallback', () => {
     const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'index.js'), 'utf8');
     expect(src).toContain("require('./ask')");
-    expect(src).toContain('if (args.ask)');
-    const askAt = src.indexOf('if (args.ask)');
+    expect(src).toContain('if (args.ask || args.askPrompt)');
+    const askAt = src.indexOf('if (args.ask || args.askPrompt)');
     const interactiveAt = src.indexOf('No task provided. Switching to interactive mode');
     expect(askAt).toBeGreaterThan(0);
     expect(askAt).toBeLessThan(interactiveAt);
+  });
+});
+
+
+describe('ask mode keeps the working directory clean', () => {
+  test('the session-context file is disabled before init', async () => {
+    const agent = stubAgent('ok');
+    agent.sessionContext = { update() {}, destroy() {} };
+    await askOnce({ prompt: 'q', agent });
+    expect(agent.sessionContext).toBe(null);
+  });
+
+  test('a failing init still shuts the agent down', async () => {
+    const agent = stubAgent('ok');
+    agent.init = async () => { throw new Error('browser launch failed'); };
+    await expect(askOnce({ prompt: 'q', agent })).rejects.toThrow('browser launch failed');
+    expect(agent.calls).toContain('shutdown');
+  });
+});
+
+describe('reading the prompt from stdin', () => {
+  test('a terminal stdin resolves empty instead of hanging', async () => {
+    const original = Object.getOwnPropertyDescriptor(process.stdin, 'isTTY');
+    Object.defineProperty(process.stdin, 'isTTY', { value: true, configurable: true });
+    try {
+      await expect(readStdin()).resolves.toBe('');
+    } finally {
+      if (original) Object.defineProperty(process.stdin, 'isTTY', original);
+      else delete process.stdin.isTTY;
+    }
+  });
+});
+
+describe('the --ask=<prompt> form and the exit path', () => {
+  test('--ask=<prompt> carries the prompt', () => {
+    const args = parse('--ask=what is a monad?');
+    expect(args.askPrompt).toBe('what is a monad?');
+  });
+
+  test('the ask branch sets exitCode instead of calling process.exit', () => {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'index.js'), 'utf8');
+    const at = src.indexOf('if (args.ask || args.askPrompt)');
+    const branch = src.slice(at, at + 500);
+    expect(branch).toContain('process.exitCode = await runAskCli');
+    expect(branch).not.toContain('process.exit(await');
+  });
+
+  test('an unrecognised flag is reported on stderr in ask mode, not stdout', () => {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'index.js'), 'utf8');
+    const at = src.indexOf('Ignoring unrecognised flag');
+    expect(src.slice(at - 400, at)).toContain('process.stderr.write');
   });
 });
