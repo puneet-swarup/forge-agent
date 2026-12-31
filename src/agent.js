@@ -57,7 +57,11 @@ class ForgeAgent {
     this.templates    = new TemplateStore();
     this.options      = options;
     this._running     = false;
-    this.permissionStore = new PermissionStore(config.WORKING_DIR || process.cwd());
+    // ask/chat modes run no tools: { permissions: false } skips the store, which
+    // would otherwise append .forge-permissions.json to the working dir's .gitignore.
+    this.permissionStore = options.permissions === false
+      ? null
+      : new PermissionStore(config.WORKING_DIR || process.cwd());
 
     const { getProjectContext } = require('./project-context');
     this.projectContext = getProjectContext(config.WORKING_DIR || process.cwd());

@@ -63,7 +63,8 @@ function createTransport(opts = {}) {
       baseUrl: endpoint.baseUrl,
       apiKey: endpoint.apiKey,
       model: endpoint.model,
-      timeoutMs: config.RESPONSE_TIMEOUT_MS,
+      // --timeout sets RESPONSE_TIMEOUT (ms); RESPONSE_TIMEOUT_MS is an older name.
+      timeoutMs: config.RESPONSE_TIMEOUT_MS || config.RESPONSE_TIMEOUT,
     });
   }
 

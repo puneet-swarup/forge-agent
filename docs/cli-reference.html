@@ -92,6 +92,19 @@
           </div>
 
           <div class="flag-card">
+            <h3><code>--chat</code></h3>
+            <p>Long-lived chat: one JSON object per line on stdin (<code>{"id","prompt"}</code>), one per line on stdout (<code>{"id","reply"}</code> or <code>{"id","error"}</code>). The conversation is kept across turns — no new chat between messages — so each turn carries only what is new. See docs/CHAT_MODE.md.</p>
+            <pre><code>printf '%s\n' '{"id":"t1","prompt":"hello"}' | forge-agent --chat --model deepseek</code></pre>
+          </div>
+
+          <div class="flag-card">
+            <h3><code>--ask &lt;prompt&gt;</code></h3>
+            <p>One prompt in, one reply out: a single-turn chat with no planner, no tools and no file writes. The reply is the only thing on stdout; diagnostics go to stderr; exit 0 ok, 1 failed, 2 no prompt. The prompt can also come from stdin, or as <code>--ask=&lt;prompt&gt;</code>. Add <code>--json</code> for <code>{reply, model, ms}</code>. See docs/ASK_MODE.md.</p>
+            <pre><code>forge-agent --ask "explain this stack trace"
+echo "summarise this" | forge-agent --ask --model gemini</code></pre>
+          </div>
+
+          <div class="flag-card">
             <h3><code>--plan</code></h3>
             <p>Show a step-by-step execution plan before the agent starts acting.</p>
           </div>

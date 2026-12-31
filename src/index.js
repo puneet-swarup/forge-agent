@@ -48,7 +48,12 @@ process.stderr.on('error', err => { if (err.code === 'EPIPE') process.exit(0); }
     process.env.FORGE_SESSION_NAME = generated;
     process.env.FORGE_SESSION_DIR  = registry.sessionDirFor(generated);
   } else if (sessionName) {
-    process.env.FORGE_SESSION_DIR  = registry.sessionDirFor(sessionName);
+    try {
+      process.env.FORGE_SESSION_DIR  = registry.sessionDirFor(sessionName);
+    } catch (err) {
+      console.error(err.message);
+      process.exit(1);
+    }
     process.env.FORGE_SESSION_NAME = sessionName;
   }
 
@@ -59,8 +64,18 @@ process.stderr.on('error', err => { if (err.code === 'EPIPE') process.exit(0); }
   }
 
   // Write a 'starting' heartbeat IMMEDIATELY (before browser launch) so `ps`
-  // can see an agent that is still booting or blocked at login.
-  try { registry.writeHeartbeat({ status: 'starting', startedAt: Date.now() }); } catch (_) {}
+  // can see an agent that is still booting or blocked at login. A short-lived
+  // command (--help, --version, --ps, --doctor, ...) is not an instance: it
+  // must not register itself, or `--ps` lists itself as running.
+  const EPHEMERAL_FLAGS = [
+    '--help', '-h', '--version', '-v', '--ps', 'ps', '--doctor', '--diagnose',
+    '--config-path', '--setup', '--calibrate', '--examples', '--list-examples',
+    '--show-template', '--snapshots', '--completions', '--manpage', '--round-trip',
+  ];
+  const ephemeral = EPHEMERAL_FLAGS.some((f) => process.argv.includes(f));
+  if (!ephemeral) {
+    try { registry.writeHeartbeat({ status: 'starting', startedAt: Date.now() }); } catch (_) {}
+  }
 })();
 
 const config       = require('./config');
@@ -88,7 +103,7 @@ const KNOWN_FLAGS = new Set([
   // Handled before parseArgs (they set the session directory before config loads)
   '--session', '-s', '--session-dir', '--role', '--random-session',
   // Boolean and value flags in the switch
-  '--test-model', '-i', '--interactive', '--debug', '--verbose', '--security',
+  '--ask', '--chat', '--test-model', '-i', '--interactive', '--debug', '--verbose', '--security',
   '--audit-log', '--strict-sandbox', '--sponsor', '--no-sponsor-nudge',
   '--launch-assets', '--headless', '--instances', '--ps', 'ps', '--new-session',
   '--dashboard', '--headed', '--diagnose', '--round-trip', '--no-loom',
@@ -186,6 +201,9 @@ function parseArgs(argv) {
   const opts = {
     _unknown    : [],   // flags we did not recognise; reported, never silent
     task        : null,
+    ask         : false,
+    askPrompt   : null,
+    chat        : false,
     interactive : false,
     debug       : false,
     headless    : false,
@@ -283,6 +301,8 @@ function parseArgs(argv) {
       case '--test-model':  opts.testModel   = true;    break;
       case '-i':
       case '--interactive': opts.interactive = true;    break;
+      case '--ask':         opts.ask         = true;    break;
+      case '--chat':        opts.chat        = true;    break;
       case '--debug':       opts.debug       = true;    break;
       case '--verbose':     opts.verbose     = true;    break;
       case '--security':    opts.security    = true;    break;
@@ -532,6 +552,7 @@ function parseArgs(argv) {
             '--remove-template': 'removeTemplate',
             '--new-plugin': 'newPlugin',
             '--session': 'session',
+            '--ask': 'askPrompt',
             '--model-url': 'modelUrl',
             '--api-key': 'apiKey',
           };
@@ -601,6 +622,11 @@ ${c('1;36', 'CORE OPTIONS')}
       --local-port <n>   Local proxy port (default: 1337)
       --profile <name>   Profile: default | backend | frontend |
                          data-science | devops
+      --ask "<prompt>"   One prompt in, one reply out — no tools, no files,
+                         stdout carries the reply only (docs/ASK_MODE.md)
+      --chat             Long-lived chat: JSON lines in on stdin, JSON lines out
+                         on stdout, one conversation kept across turns
+                         (docs/CHAT_MODE.md)
       --plan             Show execution plan before acting
       --think            Display R1 reasoning (DeepSeek only)
 
@@ -813,13 +839,16 @@ function applyFlagsToConfig(args, config) {
   }
 
   if (args.model) {
+    // An unknown model name must fail loudly. config.MODEL rejects a bad value
+    // by keeping the previous one, so the run continued on the configured
+    // model and answered from the wrong adapter with exit code 0.
+    const { resolveModelName } = require('./adapter-factory');
     try {
-      const { SUPPORTED_MODELS } = require('./adapter-factory');
-      const model = args.model.toLowerCase();
-      if (SUPPORTED_MODELS.includes(model)) {
-        config.MODEL = model;
-      }
-    } catch (e) {}
+      config.MODEL = resolveModelName(args.model);
+    } catch (err) {
+      console.error(err.message);
+      process.exit(1);
+    }
   }
 
   // Local / Colab (Ollama-compatible) adapter configuration
@@ -1102,13 +1131,18 @@ async function main() {
   // of debugging a run that used the wrong model.
   if (Array.isArray(args._unknown) && args._unknown.length > 0) {
     const names = [...new Set(args._unknown)];
-    logger.warn(`Ignoring unrecognised flag${names.length === 1 ? '' : 's'}: ${names.join(', ')}`);
+    // In --ask mode stdout carries the reply and nothing else, so this report
+    // goes to stderr there (logger writes to stdout).
+    const inAsk = Boolean(args.ask || args.askPrompt !== null || args.chat);
+    const warn = inAsk ? (m) => process.stderr.write(m + '\n') : (m) => logger.warn(m);
+    const dim  = inAsk ? (m) => process.stderr.write(m + '\n') : (m) => logger.dim(m);
+    warn(`Ignoring unrecognised flag${names.length === 1 ? '' : 's'}: ${names.join(', ')}`);
 
     const suggestion = closestFlags(names);
     if (suggestion.length > 0) {
-      logger.dim(`  Did you mean: ${suggestion.join(', ')}?`);
+      dim(`  Did you mean: ${suggestion.join(', ')}?`);
     }
-    logger.dim('  Run forge-agent --help for the full list.');
+    dim('  Run forge-agent --help for the full list.');
   }
 
   // ── Instance listing (Item 6) ──────────────────────────────────────────────
@@ -1295,6 +1329,24 @@ async function main() {
       process.exit(1);
     }
     config.WORKING_DIR = resolved;
+  }
+
+  // ── Ask mode (--ask): one prompt in, one reply out ────────────────────────
+  // Runs before the banner and the interactive fallback: stdout must hold the
+  // reply and nothing else (docs/ASK_MODE.md).
+  if (args.chat) {
+    const { runChatCli } = require('./chat');
+    process.exitCode = await runChatCli({ args });
+    return;
+  }
+
+  if (args.ask || args.askPrompt !== null) {
+    const { runAskCli } = require('./ask');
+    const askArgs = { ...args, task: args.task || args.askPrompt };
+    // exitCode, not process.exit(): stdout to a pipe is asynchronous and an
+    // immediate exit truncated a large reply (a 300 KB answer arrived as 64 KB).
+    process.exitCode = await runAskCli({ args: askArgs });
+    return;
   }
 
   // ── Clear Memory ───────────────────────────────────────────────────────────

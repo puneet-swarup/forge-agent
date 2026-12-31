@@ -103,7 +103,7 @@ The same document ends with an honest list of what is *not* closed yet.
 | Area | What you get |
 | --- | --- |
 | **Models** | `deepseek` (default), `gemini`, `qwen`, `chatgpt`, `sarvam` (Indus UI), plus `local` (an Ollama or llama.cpp endpoint on this machine) and `colab` — switch with `--model`. `google` is a **research fallback only**: it drives a search surface, not a chat UI |
-| **Tools** | 45 registered tools (the 2.0 release documented 37+): file read/write/replace/delete, directory and search, `run_command`, git (status, log, diff, blame, branches, show), tests, packages, env files, processes, child agents, clipboard, screenshots |
+| **Tools** | 47 registered tools (the 2.0 release documented 37+): file read/write/replace/delete, directory and search, `run_command`, git (status, log, diff, blame, branches, show), tests, packages, env files, processes, child agents, clipboard, screenshots |
 | **Profiles** | `default`, `backend`, `frontend`, `data-science`, `devops` — `--profile`, or `--custom-profile=<file>` for your own JSON |
 | **Sessions** | Named sessions with their own browser profile and login (`--session`, `--session auto`), instance listing (`ps` / `--ps`), resume and history (`--resume`, `--continue`, `--history`), per-run summaries (`--summary`) |
 | **Budget** | Enforced step, wall-clock and tool-call limits — `--max-iterations` (default 100), `--max-runtime` (`90`, `30s`, `90m`, `2h`), `--max-tool-calls` |
@@ -115,7 +115,7 @@ The same document ends with an honest list of what is *not* closed yet.
 | **Output** | `--format` (`text`, `markdown`, `json`, `json-raw`, `minimal`, `silent`), `--output=<file>`, `--json`, `--no-tui`, `--compact` |
 | **Security** | `--security` shows the posture, `--strict-sandbox` confines file access to the working directory, `--audit-log` appends every tool call to a log |
 | **Docker** | `Dockerfile`, `docker-compose.yml`, and a published image for hosts without Node.js |
-| **Loom (in progress)** | Persistent project index. **Slice 1 of 5 is done — storage only** (config, paths, hashing, ignore rules, schema, SQLite/JSON driver). Extractors, indexer, digest and agent-loop integration are not started, and nothing in the loop uses it yet: see [docs/LOOM.md](docs/LOOM.md) |
+| **Loom** | Persistent project index: storage, extractors, indexer, digest, query, attach and graph — `src/loom/` with its own suites under `tests/loom/`. See [docs/LOOM.md](docs/LOOM.md) |
 
 ---
 
@@ -150,7 +150,7 @@ Settings worth knowing:
 | `SHELL_POLICY` | `standard` | `strict` denies unknown binaries, `off` steps aside |
 | `MAX_VERIFICATION_ATTEMPTS` | `2` | Tries at the project's own check before the gate steps aside |
 | `VERIFY_TIMEOUT_MS` | `120000` | Timeout for that check |
-| `LOOM_ENABLED` | — | `0` is a hard kill switch for the Loom index (no I/O) |
+| `LOOM_ENABLED` | `true` | `0` is a hard kill switch for the Loom index (no I/O) |
 
 For `--model=ollama` and `--model=colab`, copy `.env.example` to `.env` and set
 the endpoint, token and model name. `--model-url`, `--api-key` and
@@ -160,6 +160,8 @@ the endpoint, token and model name. `--model-url`, `--api-key` and
 
 ```bash
 forge-agent --interactive                  # multiple tasks, shared context
+forge-agent --ask "question"               # one prompt in, one reply out (no tools)
+forge-agent --chat                          # long-lived chat: JSON lines in/out, one thread
 forge-agent --model=gemini "task"          # switch provider
 forge-agent --profile=backend "task"       # backend conventions
 forge-agent --session auto                 # isolated browser profile + login
@@ -172,6 +174,11 @@ forge-agent --no-interactive               # never prompt (CI)
 forge-agent --format=json --output=run.json "task"
 forge-agent --doctor                       # Node, Chromium, config, login
 ```
+
+`--ask` is the single-turn chat mode: the reply is the only thing on stdout and
+the exit code says whether it worked — see [docs/ASK_MODE.md](docs/ASK_MODE.md).
+`--chat` keeps one conversation open across many turns (JSON lines on stdin and
+stdout) — see [docs/CHAT_MODE.md](docs/CHAT_MODE.md).
 
 `forge-agent --help` prints every flag; `forge-agent --help=<topic>` covers
 `getting-started`, `profiles`, `templates`, `plugins`, `watch`, `performance`,
@@ -207,8 +214,9 @@ handled throughout, and `install.sh` / `install.bat` are both shipped), plus
 | [docs/](docs/index.html) | The HTML documentation site: getting started, tools, CLI reference, profiles, templates, plugins, configuration, examples |
 | [CHANGELOG.md](CHANGELOG.md) | Release history, including what each reliability pass changed |
 
-Run the suite with `npm test`. At the time of writing it is **131 suites /
-2,504 tests — 2,485 passing, 19 skipped**, all green. The 19 skips are the
+Run the suite with `npm test`. At the time of writing it is **169 suites /
+3,007 tests — 2,988 passing, 19 skipped**, all green (the quarantined
+process-manager suite runs separately). The 19 skips are the
 browser suites, which skip wherever Chromium cannot launch and run in CI. The
 other gates are `npm run typecheck` (clean) and `node scripts/verify-prompt.js`
 (the prompt the agent actually sends, 19 checks).

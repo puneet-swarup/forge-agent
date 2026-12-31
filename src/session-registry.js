@@ -27,7 +27,23 @@ function sessionsRoot() {
   return path.join(baseDir(), 'sessions');
 }
 
+// A session name becomes a directory name under ~/.forge-agent/sessions.
+// A role name from an orchestrator ("ARCHITECT", "SME-payments") is a valid
+// session name; a path ("../x", "a/b", "my session") is not — it would escape
+// the sessions directory or nest one session inside another.
+const SESSION_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+
+function isValidSessionName(name) {
+  return typeof name === 'string' && SESSION_NAME_RE.test(name) && !name.includes('..');
+}
+
 function sessionDirFor(name) {
+  if (!isValidSessionName(name)) {
+    throw new Error(
+      `Invalid session name: ${JSON.stringify(String(name))}. ` +
+      'Use letters, digits, dot, dash or underscore (1-64 characters) — no spaces or path separators.'
+    );
+  }
   return path.join(sessionsRoot(), name);
 }
 
@@ -180,10 +196,14 @@ function updateHeartbeat(status) {
 function removeHeartbeat() {
   const name = process.env.FORGE_SESSION_NAME || 'default';
   try { fs.unlinkSync(heartbeatFileFor(name)); } catch (_) { /* ignore */ }
-  try {
-    const sessionDir = process.env.FORGE_SESSION_DIR;
-    if (sessionDir) fs.unlinkSync(instanceFileFor(sessionDir));
-  } catch (_) { /* ignore */ }
+  // The legacy per-session copy: explicit dir first, then the default dir for
+  // this session name (a bare `forge-agent --chat` sets no FORGE_SESSION_DIR).
+  const dirs = [process.env.FORGE_SESSION_DIR];
+  try { dirs.push(sessionDirFor(name)); } catch (_) { /* invalid name: nothing to remove */ }
+  for (const dir of dirs) {
+    if (!dir) continue;
+    try { fs.unlinkSync(instanceFileFor(dir)); } catch (_) { /* ignore */ }
+  }
 }
 
 // ─────────────────────────────────────────────
@@ -441,6 +461,7 @@ module.exports = {
   baseDir,
   sessionsRoot,
   sessionDirFor,
+  isValidSessionName,
   instancesRoot,
   heartbeatFileFor,
   generateSessionName,
