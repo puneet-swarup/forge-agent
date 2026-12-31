@@ -330,6 +330,23 @@ describe('the CLI end to end (no browser needed for the no-prompt paths)', () =>
     expect(r.stdout).toBe('');
     expect(r.stderr).toContain('--bogus');
   });
+
+  test('a finished --ask leaves no heartbeat behind', () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'forge-ask-hb-'));
+    try {
+      spawnSync(process.execPath, [path.join(ROOT, 'src', 'index.js'), '--ask', '--session', 'hbprobe'], {
+        encoding: 'utf8',
+        input: '',
+        timeout: 60000,
+        env: { ...process.env, FORGE_HOME: home, NO_COLOR: '1' },
+      });
+      const instances = path.join(home, 'instances');
+      const left = fs.existsSync(instances) ? fs.readdirSync(instances) : [];
+      expect(left).toEqual([]);
+    } finally {
+      try { fs.rmSync(home, { recursive: true, force: true }); } catch (_) { /* ignore */ }
+    }
+  });
 });
 
 
