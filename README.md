@@ -215,7 +215,7 @@ handled throughout, and `install.sh` / `install.bat` are both shipped), plus
 | [CHANGELOG.md](CHANGELOG.md) | Release history, including what each reliability pass changed |
 
 Run the suite with `npm test`. At the time of writing it is **168 suites /
-2,998 tests — 2,979 passing, 19 skipped**, all green. The 19 skips are the
+3,002 tests — 2,983 passing, 19 skipped**, all green. The 19 skips are the
 browser suites, which skip wherever Chromium cannot launch and run in CI. The
 other gates are `npm run typecheck` (clean) and `node scripts/verify-prompt.js`
 (the prompt the agent actually sends, 19 checks).

@@ -331,6 +331,15 @@ describe('the CLI end to end (no browser needed for the no-prompt paths)', () =>
     expect(r.stderr).toContain('--bogus');
   });
 
+  test('an invalid --session name exits 1 with a clear message', () => {
+    const r = run(['--ask', '--session', '../evil']);
+    expect(r.status).toBe(1);
+    expect(r.stdout).toBe('');
+    expect(r.stderr).toMatch(/Invalid session name/i);
+    // a clean message, not an uncaught stack trace
+    expect(r.stderr).not.toMatch(/\n\s+at /);
+  });
+
   test('a finished --ask leaves no heartbeat behind', () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'forge-ask-hb-'));
     try {

@@ -40,7 +40,7 @@ function capture(stream) {
     else if (typeof cb === 'function') cb();
     return true;
   });
-  return { get text() { return chunks.join(''); }, restore: () => spy.mockRestore() };
+  return { get text() { return chunks.join(''); }, spy, restore: () => spy.mockRestore() };
 }
 
 async function run(agent, lines, opts = {}) {
@@ -128,6 +128,21 @@ describe('chat mode — JSON lines in, JSON lines out', () => {
     expect(err).toContain('browser launch failed');
   });
 
+  test('a failed start gives stdout back', async () => {
+    const agent = stubAgent('x', { initError: new Error('browser launch failed') });
+    const input = new PassThrough();
+    const out = capture(process.stdout);
+    const err = capture(process.stderr);
+    try {
+      await runChatCli({ agent, input });
+      // the redirect must be gone: the previous write is back in place
+      expect(process.stdout.write).toBe(out.spy);
+    } finally {
+      out.restore();
+      err.restore();
+    }
+  });
+
   test('the session-context file is disabled and the agent is shut down', async () => {
     const agent = stubAgent('ok');
     await run(agent, []);
@@ -188,5 +203,31 @@ describe('a failed start', () => {
     const { code } = await run(agent, []);
     expect(code).toBe(1);
     expect(agent.calls).toContain('shutdown');
+  });
+});
+
+
+describe('the --chat CLI end to end (no browser here)', () => {
+  const { spawnSync } = require('child_process');
+  const os = require('os');
+  const ROOT = path.join(__dirname, '..');
+
+  test('--chat with no stdin exits 1 (no Chromium), stdout clean, no heartbeat left', () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'forge-chat-e2e-'));
+    try {
+      const r = spawnSync(process.execPath, [path.join(ROOT, 'src', 'index.js'), '--chat'], {
+        encoding: 'utf8',
+        input: '',
+        timeout: 60000,
+        env: { ...process.env, FORGE_HOME: home, NO_COLOR: '1' },
+      });
+      expect(r.status).toBe(1);
+      expect(r.stdout).toBe('');
+      const instances = path.join(home, 'instances');
+      const left = fs.existsSync(instances) ? fs.readdirSync(instances) : [];
+      expect(left).toEqual([]);
+    } finally {
+      try { fs.rmSync(home, { recursive: true, force: true }); } catch (_) { /* ignore */ }
+    }
   });
 });

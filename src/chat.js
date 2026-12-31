@@ -44,6 +44,7 @@ async function runChatCli({ args = {}, agent = null, input = null } = {}) {
   } catch (err) {
     // init() may have launched the browser before it failed: close it.
     try { await runner.shutdown(); } catch (_) { /* nothing to clean up */ }
+    try { require('./session-registry').removeHeartbeat(); } catch (_) { /* best effort */ }
     restore();
     process.stderr.write(`chat failed: ${(err && err.message) || err}\n`);
     return 1;
