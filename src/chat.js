@@ -1,0 +1,85 @@
+// src/chat.js — long-lived chat mode (`--chat`).
+//
+// One browser, one conversation, many turns. The caller writes one JSON object
+// per line on stdin and reads one per line on stdout:
+//
+//   stdin   {"id": "t1", "prompt": "..."}
+//   stdout  {"id": "t1", "reply": "..."}      or   {"id": "t1", "error": "..."}
+//
+// The thread is kept between messages — no newChat() — so each turn carries
+// only what is new. Diagnostics go to stderr. Contract: docs/CHAT_MODE.md.
+'use strict';
+
+const readline = require('readline');
+
+/**
+ * Run the chat loop until stdin closes (or a line carries {"exit": true}).
+ *
+ * @param {object} opts
+ * @param {object} [opts.args]   parsed CLI args
+ * @param {object} [opts.agent]  a constructed agent (tests inject a stub)
+ * @param {object} [opts.input]  the prompt stream (default process.stdin)
+ * @returns {Promise<number>}    exit code: 0 ok, 1 the browser could not start
+ */
+async function runChatCli({ args = {}, agent = null, input = null } = {}) {
+  const ForgeAgent = require('./agent');
+  const runner = agent || new ForgeAgent({});
+  // Nothing in the working directory: the agent loop's session-context file is
+  // disabled for this run (shutdown() would write, then delete it).
+  runner.sessionContext = null;
+
+  const originalWrite = process.stdout.write;
+  const writeLine = (obj) => originalWrite.call(process.stdout, JSON.stringify(obj) + '\n');
+  const toStderr = (chunk, encoding, cb) => {
+    if (typeof encoding === 'function') process.stderr.write(chunk, encoding);
+    else process.stderr.write(chunk, encoding, cb);
+    return true;
+  };
+  // stdout carries JSON lines and nothing else.
+  process.stdout.write = toStderr;
+  const restore = () => { process.stdout.write = originalWrite; };
+
+  try {
+    await runner.init();
+  } catch (err) {
+    restore();
+    process.stderr.write(`chat failed: ${(err && err.message) || err}\n`);
+    return 1;
+  }
+
+  const rl = readline.createInterface({ input: input || process.stdin, crlfDelay: Infinity });
+  try {
+    for await (const line of rl) {
+      const trimmed = String(line).trim();
+      if (!trimmed) continue;
+
+      let msg;
+      try {
+        msg = JSON.parse(trimmed);
+      } catch (_) {
+        writeLine({ id: null, error: 'invalid JSON line' });
+        continue;
+      }
+      if (msg && msg.exit) break;
+
+      const id = msg && msg.id !== undefined ? msg.id : null;
+      try {
+        await runner.transport.send(String((msg && msg.prompt) || ''));
+        const reply = await runner.transport.awaitReply();
+        const text = String(reply || '').trim();
+        if (!text) writeLine({ id, error: 'empty reply' });
+        else writeLine({ id, reply: text });
+      } catch (err) {
+        writeLine({ id, error: (err && err.message) || String(err) });
+      }
+    }
+  } finally {
+    try { rl.close(); } catch (_) { /* already closed */ }
+    try { await runner.shutdown(); } catch (_) { /* nothing to clean up */ }
+    restore();
+  }
+
+  return 0;
+}
+
+module.exports = { runChatCli };

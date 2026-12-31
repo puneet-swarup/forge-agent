@@ -93,7 +93,7 @@ const KNOWN_FLAGS = new Set([
   // Handled before parseArgs (they set the session directory before config loads)
   '--session', '-s', '--session-dir', '--role', '--random-session',
   // Boolean and value flags in the switch
-  '--ask', '--test-model', '-i', '--interactive', '--debug', '--verbose', '--security',
+  '--ask', '--chat', '--test-model', '-i', '--interactive', '--debug', '--verbose', '--security',
   '--audit-log', '--strict-sandbox', '--sponsor', '--no-sponsor-nudge',
   '--launch-assets', '--headless', '--instances', '--ps', 'ps', '--new-session',
   '--dashboard', '--headed', '--diagnose', '--round-trip', '--no-loom',
@@ -193,6 +193,7 @@ function parseArgs(argv) {
     task        : null,
     ask         : false,
     askPrompt   : null,
+    chat        : false,
     interactive : false,
     debug       : false,
     headless    : false,
@@ -291,6 +292,7 @@ function parseArgs(argv) {
       case '-i':
       case '--interactive': opts.interactive = true;    break;
       case '--ask':         opts.ask         = true;    break;
+      case '--chat':        opts.chat        = true;    break;
       case '--debug':       opts.debug       = true;    break;
       case '--verbose':     opts.verbose     = true;    break;
       case '--security':    opts.security    = true;    break;
@@ -612,6 +614,9 @@ ${c('1;36', 'CORE OPTIONS')}
                          data-science | devops
       --ask "<prompt>"   One prompt in, one reply out — no tools, no files,
                          stdout carries the reply only (docs/ASK_MODE.md)
+      --chat             Long-lived chat: JSON lines in on stdin, JSON lines out
+                         on stdout, one conversation kept across turns
+                         (docs/CHAT_MODE.md)
       --plan             Show execution plan before acting
       --think            Display R1 reasoning (DeepSeek only)
 
@@ -1118,7 +1123,7 @@ async function main() {
     const names = [...new Set(args._unknown)];
     // In --ask mode stdout carries the reply and nothing else, so this report
     // goes to stderr there (logger writes to stdout).
-    const inAsk = Boolean(args.ask || args.askPrompt !== null);
+    const inAsk = Boolean(args.ask || args.askPrompt !== null || args.chat);
     const warn = inAsk ? (m) => process.stderr.write(m + '\n') : (m) => logger.warn(m);
     const dim  = inAsk ? (m) => process.stderr.write(m + '\n') : (m) => logger.dim(m);
     warn(`Ignoring unrecognised flag${names.length === 1 ? '' : 's'}: ${names.join(', ')}`);
@@ -1319,6 +1324,12 @@ async function main() {
   // ── Ask mode (--ask): one prompt in, one reply out ────────────────────────
   // Runs before the banner and the interactive fallback: stdout must hold the
   // reply and nothing else (docs/ASK_MODE.md).
+  if (args.chat) {
+    const { runChatCli } = require('./chat');
+    process.exitCode = await runChatCli({ args });
+    return;
+  }
+
   if (args.ask || args.askPrompt !== null) {
     const { runAskCli } = require('./ask');
     const askArgs = { ...args, task: args.task || args.askPrompt };

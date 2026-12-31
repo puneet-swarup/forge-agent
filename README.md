@@ -161,6 +161,7 @@ the endpoint, token and model name. `--model-url`, `--api-key` and
 ```bash
 forge-agent --interactive                  # multiple tasks, shared context
 forge-agent --ask "question"               # one prompt in, one reply out (no tools)
+forge-agent --chat                          # long-lived chat: JSON lines in/out, one thread
 forge-agent --model=gemini "task"          # switch provider
 forge-agent --profile=backend "task"       # backend conventions
 forge-agent --session auto                 # isolated browser profile + login
@@ -176,6 +177,8 @@ forge-agent --doctor                       # Node, Chromium, config, login
 
 `--ask` is the single-turn chat mode: the reply is the only thing on stdout and
 the exit code says whether it worked — see [docs/ASK_MODE.md](docs/ASK_MODE.md).
+`--chat` keeps one conversation open across many turns (JSON lines on stdin and
+stdout) — see [docs/CHAT_MODE.md](docs/CHAT_MODE.md).
 
 `forge-agent --help` prints every flag; `forge-agent --help=<topic>` covers
 `getting-started`, `profiles`, `templates`, `plugins`, `watch`, `performance`,

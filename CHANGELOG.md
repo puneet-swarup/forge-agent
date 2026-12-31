@@ -9,6 +9,13 @@ Versioning: [Semantic Versioning](https://semver.org/)
 ## [Unreleased]
 
 ### Added
+- **`--chat`: one conversation, many turns.** A long-lived chat mode for
+  orchestrators: one JSON object per line on stdin (`{"id", "prompt"}`), one
+  per line on stdout (`{"id", "reply"}` or `{"id", "error"}`). The browser and
+  the thread stay open between messages (no `newChat()`), so each turn carries
+  only what is new. Diagnostics on stderr; exit 0 on stdin close, 1 if the
+  browser could not start. Contract: docs/CHAT_MODE.md. Code: src/chat.js,
+  src/index.js, tests/chat-mode.test.js.
 - **`--ask`: one prompt in, one reply out.** A single-turn chat mode for
   scripts and orchestrators: the prompt comes from the argument or stdin, the
   reply is the only thing on stdout, diagnostics go to stderr, and the exit
