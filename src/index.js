@@ -1110,7 +1110,7 @@ async function main() {
     const names = [...new Set(args._unknown)];
     // In --ask mode stdout carries the reply and nothing else, so this report
     // goes to stderr there (logger writes to stdout).
-    const inAsk = Boolean(args.ask || args.askPrompt);
+    const inAsk = Boolean(args.ask || args.askPrompt !== null);
     const warn = inAsk ? (m) => process.stderr.write(m + '\n') : (m) => logger.warn(m);
     const dim  = inAsk ? (m) => process.stderr.write(m + '\n') : (m) => logger.dim(m);
     warn(`Ignoring unrecognised flag${names.length === 1 ? '' : 's'}: ${names.join(', ')}`);
@@ -1311,7 +1311,7 @@ async function main() {
   // ── Ask mode (--ask): one prompt in, one reply out ────────────────────────
   // Runs before the banner and the interactive fallback: stdout must hold the
   // reply and nothing else (docs/ASK_MODE.md).
-  if (args.ask || args.askPrompt) {
+  if (args.ask || args.askPrompt !== null) {
     const { runAskCli } = require('./ask');
     const askArgs = { ...args, task: args.task || args.askPrompt };
     // exitCode, not process.exit(): stdout to a pipe is asynchronous and an

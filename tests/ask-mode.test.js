@@ -232,8 +232,8 @@ describe('the --ask flag', () => {
   test('--ask is wired into the CLI before the interactive fallback', () => {
     const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'index.js'), 'utf8');
     expect(src).toContain("require('./ask')");
-    expect(src).toContain('if (args.ask || args.askPrompt)');
-    const askAt = src.indexOf('if (args.ask || args.askPrompt)');
+    expect(src).toContain('if (args.ask || args.askPrompt !== null)');
+    const askAt = src.indexOf('if (args.ask || args.askPrompt !== null)');
     const interactiveAt = src.indexOf('No task provided. Switching to interactive mode');
     expect(askAt).toBeGreaterThan(0);
     expect(askAt).toBeLessThan(interactiveAt);
@@ -278,7 +278,7 @@ describe('the --ask=<prompt> form and the exit path', () => {
 
   test('the ask branch sets exitCode instead of calling process.exit', () => {
     const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'index.js'), 'utf8');
-    const at = src.indexOf('if (args.ask || args.askPrompt)');
+    const at = src.indexOf('if (args.ask || args.askPrompt !== null)');
     const branch = src.slice(at, at + 500);
     expect(branch).toContain('process.exitCode = await runAskCli');
     expect(branch).not.toContain('process.exit(await');
@@ -288,5 +288,46 @@ describe('the --ask=<prompt> form and the exit path', () => {
     const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'index.js'), 'utf8');
     const at = src.indexOf('Ignoring unrecognised flag');
     expect(src.slice(at - 400, at)).toContain('process.stderr.write');
+  });
+});
+
+
+describe('the CLI end to end (no browser needed for the no-prompt paths)', () => {
+  const { spawnSync } = require('child_process');
+  const ROOT = path.join(__dirname, '..');
+  const os = require('os');
+
+  function run(args, input) {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'forge-ask-'));
+    try {
+      return spawnSync(process.execPath, [path.join(ROOT, 'src', 'index.js'), ...args], {
+        encoding: 'utf8',
+        input: input || '',
+        timeout: 60000,
+        env: { ...process.env, FORGE_HOME: home, NO_COLOR: '1' },
+      });
+    } finally {
+      try { fs.rmSync(home, { recursive: true, force: true }); } catch (_) { /* ignore */ }
+    }
+  }
+
+  test('--ask with no prompt exits 2 and writes nothing to stdout', () => {
+    const r = run(['--ask']);
+    expect(r.status).toBe(2);
+    expect(r.stdout).toBe('');
+    expect(r.stderr).toMatch(/no prompt/i);
+  });
+
+  test('--ask= with an empty value exits 2, not the banner path', () => {
+    const r = run(['--ask=']);
+    expect(r.status).toBe(2);
+    expect(r.stdout).toBe('');
+  });
+
+  test('an unknown flag in ask mode is reported on stderr, never stdout', () => {
+    const r = run(['--ask', '--bogus']);
+    expect(r.status).toBe(2);
+    expect(r.stdout).toBe('');
+    expect(r.stderr).toContain('--bogus');
   });
 });
