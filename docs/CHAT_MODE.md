@@ -39,4 +39,4 @@ printf '%s\n' '{"id":"t1","prompt":"You are the ARCHITECT. The problem: ..."}' \
   lines, `transport.send` + `transport.awaitReply` per line, JSON line out.
 - `src/index.js` — `--chat` flag; the branch runs right after the flags are
   applied, before the banner and the interactive fallback.
-- `tests/chat-mode.test.js` — 12 tests.
+- `tests/chat-mode.test.js` — 11 tests.

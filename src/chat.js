@@ -42,6 +42,8 @@ async function runChatCli({ args = {}, agent = null, input = null } = {}) {
   try {
     await runner.init();
   } catch (err) {
+    // init() may have launched the browser before it failed: close it.
+    try { await runner.shutdown(); } catch (_) { /* nothing to clean up */ }
     restore();
     process.stderr.write(`chat failed: ${(err && err.message) || err}\n`);
     return 1;

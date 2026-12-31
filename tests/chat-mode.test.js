@@ -155,3 +155,12 @@ describe('the --chat flag', () => {
     expect(at).toBeLessThan(interactiveAt);
   });
 });
+
+describe('a failed start', () => {
+  test('shuts the agent down before exiting 1 (a launched browser is closed)', async () => {
+    const agent = stubAgent('x', { initError: new Error('newChat failed') });
+    const { code } = await run(agent, []);
+    expect(code).toBe(1);
+    expect(agent.calls).toContain('shutdown');
+  });
+});
