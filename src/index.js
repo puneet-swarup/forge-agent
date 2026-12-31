@@ -88,7 +88,7 @@ const KNOWN_FLAGS = new Set([
   // Handled before parseArgs (they set the session directory before config loads)
   '--session', '-s', '--session-dir', '--role', '--random-session',
   // Boolean and value flags in the switch
-  '--test-model', '-i', '--interactive', '--debug', '--verbose', '--security',
+  '--ask', '--test-model', '-i', '--interactive', '--debug', '--verbose', '--security',
   '--audit-log', '--strict-sandbox', '--sponsor', '--no-sponsor-nudge',
   '--launch-assets', '--headless', '--instances', '--ps', 'ps', '--new-session',
   '--dashboard', '--headed', '--diagnose', '--round-trip', '--no-loom',
@@ -186,6 +186,7 @@ function parseArgs(argv) {
   const opts = {
     _unknown    : [],   // flags we did not recognise; reported, never silent
     task        : null,
+    ask         : false,
     interactive : false,
     debug       : false,
     headless    : false,
@@ -283,6 +284,7 @@ function parseArgs(argv) {
       case '--test-model':  opts.testModel   = true;    break;
       case '-i':
       case '--interactive': opts.interactive = true;    break;
+      case '--ask':         opts.ask         = true;    break;
       case '--debug':       opts.debug       = true;    break;
       case '--verbose':     opts.verbose     = true;    break;
       case '--security':    opts.security    = true;    break;
@@ -601,6 +603,8 @@ ${c('1;36', 'CORE OPTIONS')}
       --local-port <n>   Local proxy port (default: 1337)
       --profile <name>   Profile: default | backend | frontend |
                          data-science | devops
+      --ask "<prompt>"   One prompt in, one reply out — no tools, no files,
+                         stdout carries the reply only (docs/ASK_MODE.md)
       --plan             Show execution plan before acting
       --think            Display R1 reasoning (DeepSeek only)
 
@@ -1295,6 +1299,14 @@ async function main() {
       process.exit(1);
     }
     config.WORKING_DIR = resolved;
+  }
+
+  // ── Ask mode (--ask): one prompt in, one reply out ────────────────────────
+  // Runs before the banner and the interactive fallback: stdout must hold the
+  // reply and nothing else (docs/ASK_MODE.md).
+  if (args.ask) {
+    const { runAskCli } = require('./ask');
+    process.exit(await runAskCli({ args }));
   }
 
   // ── Clear Memory ───────────────────────────────────────────────────────────
