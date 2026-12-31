@@ -64,8 +64,18 @@ process.stderr.on('error', err => { if (err.code === 'EPIPE') process.exit(0); }
   }
 
   // Write a 'starting' heartbeat IMMEDIATELY (before browser launch) so `ps`
-  // can see an agent that is still booting or blocked at login.
-  try { registry.writeHeartbeat({ status: 'starting', startedAt: Date.now() }); } catch (_) {}
+  // can see an agent that is still booting or blocked at login. A short-lived
+  // command (--help, --version, --ps, --doctor, ...) is not an instance: it
+  // must not register itself, or `--ps` lists itself as running.
+  const EPHEMERAL_FLAGS = [
+    '--help', '-h', '--version', '-v', '--ps', 'ps', '--doctor', '--diagnose',
+    '--config-path', '--setup', '--calibrate', '--examples', '--list-examples',
+    '--show-template', '--snapshots', '--completions', '--manpage', '--round-trip',
+  ];
+  const ephemeral = EPHEMERAL_FLAGS.some((f) => process.argv.includes(f));
+  if (!ephemeral) {
+    try { registry.writeHeartbeat({ status: 'starting', startedAt: Date.now() }); } catch (_) {}
+  }
 })();
 
 const config       = require('./config');

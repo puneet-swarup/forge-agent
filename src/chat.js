@@ -82,13 +82,21 @@ async function runChatCli({ args = {}, agent = null, input = null } = {}) {
       try {
         await runner.transport.send(msg.prompt);
         const reply = await runner.transport.awaitReply();
-        const text = String(reply || '').trim();
+        if (typeof reply !== 'string') {
+          writeLine({ id, error: 'non-string reply' });
+          continue;
+        }
+        const text = reply.trim();
         if (!text) writeLine({ id, error: 'empty reply' });
         else writeLine({ id, reply: text });
       } catch (err) {
         writeLine({ id, error: (err && err.message) || String(err) });
       }
     }
+  } catch (err) {
+    // the prompt stream itself failed (destroyed socket, read error)
+    writeLine({ id: null, error: `input stream failed: ${(err && err.message) || err}` });
+    return 1;
   } finally {
     try { rl.close(); } catch (_) { /* already closed */ }
     try { await runner.shutdown(); } catch (_) { /* nothing to clean up */ }

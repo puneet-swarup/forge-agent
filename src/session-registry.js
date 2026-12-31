@@ -196,10 +196,14 @@ function updateHeartbeat(status) {
 function removeHeartbeat() {
   const name = process.env.FORGE_SESSION_NAME || 'default';
   try { fs.unlinkSync(heartbeatFileFor(name)); } catch (_) { /* ignore */ }
-  try {
-    const sessionDir = process.env.FORGE_SESSION_DIR;
-    if (sessionDir) fs.unlinkSync(instanceFileFor(sessionDir));
-  } catch (_) { /* ignore */ }
+  // The legacy per-session copy: explicit dir first, then the default dir for
+  // this session name (a bare `forge-agent --chat` sets no FORGE_SESSION_DIR).
+  const dirs = [process.env.FORGE_SESSION_DIR];
+  try { dirs.push(sessionDirFor(name)); } catch (_) { /* invalid name: nothing to remove */ }
+  for (const dir of dirs) {
+    if (!dir) continue;
+    try { fs.unlinkSync(instanceFileFor(dir)); } catch (_) { /* ignore */ }
+  }
 }
 
 // ─────────────────────────────────────────────

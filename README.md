@@ -115,7 +115,7 @@ The same document ends with an honest list of what is *not* closed yet.
 | **Output** | `--format` (`text`, `markdown`, `json`, `json-raw`, `minimal`, `silent`), `--output=<file>`, `--json`, `--no-tui`, `--compact` |
 | **Security** | `--security` shows the posture, `--strict-sandbox` confines file access to the working directory, `--audit-log` appends every tool call to a log |
 | **Docker** | `Dockerfile`, `docker-compose.yml`, and a published image for hosts without Node.js |
-| **Loom (in progress)** | Persistent project index. **Slice 1 of 5 is done — storage only** (config, paths, hashing, ignore rules, schema, SQLite/JSON driver). Extractors, indexer, digest and agent-loop integration are not started, and nothing in the loop uses it yet: see [docs/LOOM.md](docs/LOOM.md) |
+| **Loom** | Persistent project index: storage, extractors, indexer, digest, query, attach and graph — `src/loom/` with its own suites under `tests/loom/`. See [docs/LOOM.md](docs/LOOM.md) |
 
 ---
 
@@ -150,7 +150,7 @@ Settings worth knowing:
 | `SHELL_POLICY` | `standard` | `strict` denies unknown binaries, `off` steps aside |
 | `MAX_VERIFICATION_ATTEMPTS` | `2` | Tries at the project's own check before the gate steps aside |
 | `VERIFY_TIMEOUT_MS` | `120000` | Timeout for that check |
-| `LOOM_ENABLED` | — | `0` is a hard kill switch for the Loom index (no I/O) |
+| `LOOM_ENABLED` | `true` | `0` is a hard kill switch for the Loom index (no I/O) |
 
 For `--model=ollama` and `--model=colab`, copy `.env.example` to `.env` and set
 the endpoint, token and model name. `--model-url`, `--api-key` and
@@ -215,7 +215,7 @@ handled throughout, and `install.sh` / `install.bat` are both shipped), plus
 | [CHANGELOG.md](CHANGELOG.md) | Release history, including what each reliability pass changed |
 
 Run the suite with `npm test`. At the time of writing it is **168 suites /
-3,002 tests — 2,983 passing, 19 skipped**, all green. The 19 skips are the
+3,006 tests — 2,987 passing, 19 skipped**, all green. The 19 skips are the
 browser suites, which skip wherever Chromium cannot launch and run in CI. The
 other gates are `npm run typecheck` (clean) and `node scripts/verify-prompt.js`
 (the prompt the agent actually sends, 19 checks).

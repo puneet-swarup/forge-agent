@@ -95,6 +95,33 @@ describe('chat mode — JSON lines in, JSON lines out', () => {
     expect(JSON.parse(out.trim())).toEqual({ id: 't1', error: 'reply timed out' });
   });
 
+  test('a non-string reply is an error line, not [object Object]', async () => {
+    const agent = stubAgent({ not: 'a string' });
+    const { out } = await run(agent, [JSON.stringify({ id: 't1', prompt: 'q' })]);
+    expect(JSON.parse(out.trim())).toEqual({ id: 't1', error: 'non-string reply' });
+  });
+
+  test('a prompt-stream error becomes an error line and exit 1', async () => {
+    const agent = stubAgent('ok');
+    const input = new PassThrough();
+    const out = capture(process.stdout);
+    const err = capture(process.stderr);
+    let code;
+    try {
+      const p = runChatCli({ agent, input });
+      input.write(JSON.stringify({ id: 't1', prompt: 'q' }) + '\n');
+      input.destroy(new Error('socket hang up'));
+      code = await p;
+    } finally {
+      out.restore();
+      err.restore();
+    }
+    expect(code).toBe(1);
+    const lines = out.text.trim().split('\n').map((l) => JSON.parse(l));
+    expect(lines[lines.length - 1]).toMatchObject({ id: null });
+    expect(lines[lines.length - 1].error).toMatch(/input stream failed/);
+  });
+
   test('an empty reply is an error line', async () => {
     const agent = stubAgent('   ');
     const { out } = await run(agent, [JSON.stringify({ id: 't1', prompt: 'q' })]);
@@ -211,6 +238,23 @@ describe('the --chat CLI end to end (no browser here)', () => {
   const { spawnSync } = require('child_process');
   const os = require('os');
   const ROOT = path.join(__dirname, '..');
+
+  test('a short-lived command (--help, --ps) does not register a heartbeat', () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'forge-ephemeral-'));
+    try {
+      for (const flag of ['--help', '--ps']) {
+        spawnSync(process.execPath, [path.join(ROOT, 'src', 'index.js'), flag], {
+          encoding: 'utf8', input: '', timeout: 60000,
+          env: { ...process.env, FORGE_HOME: home, NO_COLOR: '1' },
+        });
+      }
+      const instances = path.join(home, 'instances');
+      const left = fs.existsSync(instances) ? fs.readdirSync(instances) : [];
+      expect(left).toEqual([]);
+    } finally {
+      try { fs.rmSync(home, { recursive: true, force: true }); } catch (_) { /* ignore */ }
+    }
+  });
 
   test('--chat with no stdin exits 1 (no Chromium), stdout clean, no heartbeat left', () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'forge-chat-e2e-'));
